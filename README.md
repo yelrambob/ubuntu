@@ -114,6 +114,7 @@ changes. All support `-h`/`--help` for usage.
 | `cdn <n>` | `cd` into item `<n>` (auto re-lists) |
 | `nanon <n>...` | Open item(s) `<n>` in `nano with line numbers` (uses `sudo` only when needed) |
 | `catn <n>...` | Print item(s) `<n>` |
+| `bashn <n> [args...]` | Run item `<n>` with `bash`, passing any extra args to the script |
 | `sour <n>...` | Print the resolved path(s) of item(s) `<n>` (for `$(sour N)`) |
 | `mvn <n>... <dest>` | Move item(s) `<n>` into/to `<dest>` (auto re-lists). `<dest>` may be a path or `-<n2>` to target another lsn item's resolved path, e.g. `mvn 13 -15` |
 | `cpn <n>... <dest>` | Copy item(s) `<n>` into/to `<dest>` (auto re-lists) |
