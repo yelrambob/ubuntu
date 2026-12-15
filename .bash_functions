@@ -3,6 +3,7 @@
 # cdn   <n>    cd into item <n>            (auto re-lists)
 # nanon <n>... open item(s) <n> in nano    (sudo only when needed)
 # catn  <n>... print item(s) <n>
+# bashn <n> [args...]  run item <n> with bash (extra args passed through)
 # sour  <n>... print the resolved path(s) of item <n>    (for use in `$(sour N)`)
 # mvn   <n>... <dest>   move item(s) <n> into/to <dest>  (auto re-lists)
 # cpn   <n>... <dest>   copy item(s) <n> into/to <dest>  (auto re-lists)
@@ -18,7 +19,7 @@ lsn() {
         echo "Usage: lsn"
         echo "  List everything in the current directory (hidden files too), numbered."
         echo "  Grouped: hidden, symlinks, files, dirs (alphabetical within each group)."
-        echo "  Populates LSN_ITEMS[] for use by cdn/nanon/catn/sour/mvn/cpn/rmx/pullgit/pushgit."
+        echo "  Populates LSN_ITEMS[] for use by cdn/nanon/catn/bashn/sour/mvn/cpn/rmx/pullgit/pushgit."
         return 0
     fi
     LSN_ITEMS=()
@@ -113,6 +114,24 @@ catn() {
         files+=("$target")
     done
     cat -- "${files[@]}"
+}
+
+bashn() {
+    if [[ $1 == -h || $1 == --help ]]; then
+        echo "Usage: bashn <number> [args...]"
+        echo "  Run item <number> from the last lsn listing with bash."
+        echo "  Any extra args are passed to the script."
+        echo "  Needs root? Use: sudo bash \"\$(sour N)\""
+        return 0
+    fi
+    (( $# )) || { echo "bashn: usage: bashn <number> [args...]" >&2; return 2; }
+    (( ${#LSN_ITEMS[@]} )) || { echo "bashn: no list yet — run lsn first" >&2; return 1; }
+    local n=$1; shift
+    [[ $n =~ ^[0-9]+$ ]] || { echo "bashn: '$n' is not a number" >&2; return 2; }
+    local target=${LSN_ITEMS[$((10#$n))]}
+    [[ -n $target ]] || { echo "bashn: no item numbered $n" >&2; return 1; }
+    [[ -d $target ]] && { echo "bashn: '$target' is a directory" >&2; return 1; }
+    bash -- "$target" "$@"
 }
 
 sour() {
