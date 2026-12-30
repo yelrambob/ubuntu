@@ -9,3 +9,6 @@ token.pickle
 *.key
 id_rsa
 id_ed25519
+
+# full_server_setup.sh settings (passwords/keys) — keep only on the server
+server.env

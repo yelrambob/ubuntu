@@ -3,6 +3,45 @@
 Personal dotfiles and scripts for a home Linux setup — shell aliases/functions,
 a `.bashrc`, and a MagicMirror kiosk installer.
 
+## Server setup: logins and keys you need
+
+`full_server_setup.sh` sets up the whole server in one go (tools, SSH,
+Tailscale, firewall, Docker, **gluetun VPN + qBittorrent**, Plex, Pi-hole).
+**All** your passwords, keys and usernames go in **one file, `~/server.env`**
+on the server, never in this repo:
+
+```sh
+cd ~/ubuntu && pullgit                    # get the latest scripts
+cp server.env.example ~/server.env
+chmod 600 ~/server.env
+nano ~/server.env                         # fill in the items below
+sudo bash full_server_setup.sh --check    # checks your settings, changes nothing
+sudo bash full_server_setup.sh            # does everything
+```
+
+| In `~/server.env` | What it is | Where to get it | Needed? |
+|---|---|---|---|
+| `SSH_PUBLIC_KEYS` | Your SSH **public** key (one line starting `ssh-ed25519 …`) so you can log in without a password | On the computer you SSH *from*: `cat ~/.ssh/id_ed25519.pub` (none yet? run `ssh-keygen -t ed25519` first). **Never** the private key (the file without `.pub`) | Recommended |
+| `GITHUB_KEYS_USER` | Instead of / as well as the above: your GitHub username, to pull the public keys you've added to GitHub | github.com → Settings → SSH and GPG keys | Optional |
+| `SSH_PASSWORD_LOGIN` | `0` = keys only (password logins off). Only applied if a key got installed, so you can't lock yourself out | — | Optional |
+| `TS_AUTHKEY` | Tailscale auth key, so the server joins your Tailscale without opening a link | https://login.tailscale.com/admin/settings/keys → Generate auth key | Optional (else it prints a link) |
+| `VPN_SERVICE_PROVIDER` | Your VPN company's name as gluetun spells it (`protonvpn`, `mullvad`, `nordvpn`, `surfshark`, `private internet access`, …) | [gluetun provider list](https://github.com/qdm12/gluetun-wiki/tree/main/setup/providers) | **Yes** (for gluetun) |
+| `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES` | From a **WireGuard** config file made on your VPN provider's website: the `PrivateKey =` and `Address =` lines | VPN provider website → WireGuard / manual setup → download a config | **Yes** if `VPN_TYPE='wireguard'` |
+| `OPENVPN_USER`, `OPENVPN_PASSWORD` | The provider's **OpenVPN/manual** username and password (usually *not* your website login) | VPN provider website → OpenVPN / manual setup | **Yes** if `VPN_TYPE='openvpn'` |
+| `PLEX_CLAIM` | Links Plex to your Plex account on first start. **Expires in 4 minutes** — get it right before running | https://www.plex.tv/claim | First Plex setup only |
+| `PIHOLE_PASSWORD` | Password you choose for the Pi-hole admin page | You make it up | If `ENABLE_PIHOLE=1` |
+| `SERVER_USER`, `TZ`, `MEDIA_DIR` | Your login user, time zone, and media drive (default `/mnt/10_tbdrive`) | — | Check them |
+
+Put each value in `'single quotes'`. Turn pieces on/off with the `ENABLE_…`
+lines. To change a login later, edit `~/server.env` and run the script again.
+
+**Other logins (not in `server.env`):**
+
+| Where | What | Where to get it |
+|---|---|---|
+| `~/.bash_secrets` (`GMAIL_USER`, `GMAIL_APP_PASSWORD`, `MAIL_TRUSTED_SENDER`) | Gmail login for `email`/`emn`/`getmail` — an **app password**, not your Gmail password | https://myaccount.google.com/apppasswords (see [`.bash_email`](#bash_email)) |
+| GitHub, for `pushgit` | When git asks for a password while pushing, paste a **personal access token** (GitHub no longer accepts your account password there) | github.com → Settings → Developer settings → Personal access tokens |
+
 ## Installing the shell files
 
 **Fresh machine, quickest way:** open `get_pullgit.sh`, copy the whole file,
@@ -164,6 +203,26 @@ script there.
 After it finishes and reboots, open inbound TCP 8443 on the instance's
 security group (scoped to your own IP, not `0.0.0.0/0`) and browse to
 `https://<instance-public-ip>:8443`.
+
+### `full_server_setup.sh`
+
+The all-in-one server setup (see [the top of this README](#server-setup-logins-and-keys-you-need)
+for the logins it needs). Reads `~/server.env` and:
+
+1. runs `server_setup.sh` (tools, SSH, Tailscale, firewall, fail2ban, auto-updates, Docker, no sleep)
+2. installs the shell files for your user (`install_dotfiles.sh`)
+3. adds your SSH public key(s); optionally turns off password logins
+4. writes and starts the docker stacks:
+   - `~/docker/media-stack`: **gluetun** + **qBittorrent** (container `qbittorrent-vpn`, so `checkvpn` works), plus Prowlarr/Sonarr/Radarr with `ENABLE_ARR=1`. Only these containers use the VPN, and if the VPN drops they lose internet rather than using your real IP
+   - `~/plex`: Plex (matches `plex_start`/`plex_stop`)
+   - `~/pihole`: Pi-hole (matches `pihole_start`/`pihole_stop`)
+5. checks that qBittorrent's traffic really leaves through the VPN
+
+Logins go into `gluetun.env` / `plex.env` / `pihole.env` next to each
+`docker-compose.yml` (only you can read them). A stack that already has a
+`docker-compose.yml` is left alone (just started) unless you pass
+`--overwrite`, which saves the old one as `.bak-<date>`. Other options:
+`--check`, `--skip-base`, `--no-start`. Safe to re-run.
 
 ### `server_setup.sh`
 
